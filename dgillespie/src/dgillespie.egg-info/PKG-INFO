@@ -1,0 +1,16 @@
+Metadata-Version: 2.4
+Name: dgillespie
+Version: 0.1.0
+Summary: Differentiable Gillespie estimators for bimolecular association and repressilator models
+Author-email: Ludwig Burger <ludwig.burger@tum.de>
+License-Expression: MIT
+Requires-Python: >=3.8
+Description-Content-Type: text/markdown
+Requires-Dist: jax
+Requires-Dist: jaxopt
+Requires-Dist: tqdm
+Requires-Dist: matplotlib
+Provides-Extra: cuda12
+Requires-Dist: jax[cuda12]; extra == "cuda12"
+Provides-Extra: cuda13
+Requires-Dist: jax[cuda13]; extra == "cuda13"

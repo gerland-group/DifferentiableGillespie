@@ -1,0 +1,10 @@
+jax
+jaxopt
+tqdm
+matplotlib
+
+[cuda12]
+jax[cuda12]
+
+[cuda13]
+jax[cuda13]
