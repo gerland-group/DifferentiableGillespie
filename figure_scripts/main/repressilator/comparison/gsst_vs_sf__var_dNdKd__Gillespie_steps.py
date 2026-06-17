@@ -32,9 +32,9 @@ N_runs_ref = 50_000
 N_runs_in = 10_000
 N_runs_out = 100
 tau_mol = 0.3
-tau_time = 5e-3
-incl_timecontrib = True
-use_timescore = True
+tau_time = 5e-2
+incl_timecontrib = False
+use_timescore = False
 params_gsst = (tau_mol, tau_time, False, incl_timecontrib)
 key = jax.random.PRNGKey(0)
 

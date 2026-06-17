@@ -100,7 +100,6 @@ ax.plot(ns_cont,
 ax.set_xticks([2,4,6,8,10])
 ax.set_xlabel("Hill coefficient $h$")
 ax.set_ylabel(r"eff. production rate $k_{\rm eff}$")
-# ax.set_xscale("log")
 ax.set_yscale("log")
 ax.set_xlim([1.5, 10])
 fig.colorbar(p1, ax=ax, label='dimensionless period')

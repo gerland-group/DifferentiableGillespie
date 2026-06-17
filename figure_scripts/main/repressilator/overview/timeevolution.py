@@ -76,5 +76,4 @@ for i in range(len(N_init_ref)):
     ax.plot(ts_eval_cont, jnp.mean(Nss_cont, axis=0)[:,i], color=colors[i])
 ax.set_xlabel(r'time $t$')
 ax.set_ylabel(r'count of proteins')
-# ax.legend()
 fig.savefig('./timeevolution.pdf')

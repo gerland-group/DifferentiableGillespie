@@ -51,8 +51,8 @@ dNs_avg_avg_GSSTs_0 = []
 dNs_avg_std_GSSTs_0 = []
 dNs_var_avg_GSSTs_0 = []
 dNs_var_std_GSSTs_0 = []
-dNs_var_q05_GSSTs_0 = []
-dNs_var_q95_GSSTs_0 = []
+dNs_var_q10_GSSTs_0 = []
+dNs_var_q90_GSSTs_0 = []
 
 Ns_avg_avg_GSSTs_1 = []
 Ns_var_avg_GSSTs_1 = []
@@ -60,8 +60,8 @@ dNs_avg_avg_GSSTs_1 = []
 dNs_avg_std_GSSTs_1 = []
 dNs_var_avg_GSSTs_1 = []
 dNs_var_std_GSSTs_1 = []
-dNs_var_q05_GSSTs_1 = []
-dNs_var_q95_GSSTs_1 = []
+dNs_var_q10_GSSTs_1 = []
+dNs_var_q90_GSSTs_1 = []
 
 for tau_mol in taus_mol:
     params_gsst_0 = tau_mol, tau_time, use_soft, incl_timecontrib_0
@@ -82,8 +82,8 @@ for tau_mol in taus_mol:
     dNs_avg_std_GSST_0 = jnp.std(dNs_avgs_GSST_0, axis=0)
     dNs_var_avg_GSST_0 = jnp.mean(dNs_stds_GSST_0**2, axis=0)
     dNs_var_std_GSST_0 = jnp.std(dNs_stds_GSST_0**2, axis=0)
-    dNs_var_q05_GSST_0 = jnp.percentile(dNs_stds_GSST_0**2, q=10, axis=0)
-    dNs_var_q95_GSST_0 = jnp.percentile(dNs_stds_GSST_0**2, q=90, axis=0)
+    dNs_var_q10_GSST_0 = jnp.percentile(dNs_stds_GSST_0**2, q=10, axis=0)
+    dNs_var_q90_GSST_0 = jnp.percentile(dNs_stds_GSST_0**2, q=90, axis=0)
 
     Ns_avg_avg_GSSTs_0.append(Ns_avg_avg_GSST_0)
     Ns_var_avg_GSSTs_0.append(Ns_var_avg_GSST_0)
@@ -91,8 +91,8 @@ for tau_mol in taus_mol:
     dNs_avg_std_GSSTs_0.append(dNs_avg_std_GSST_0)
     dNs_var_avg_GSSTs_0.append(dNs_var_avg_GSST_0)
     dNs_var_std_GSSTs_0.append(dNs_var_std_GSST_0)
-    dNs_var_q05_GSSTs_0.append(dNs_var_q05_GSST_0)
-    dNs_var_q95_GSSTs_0.append(dNs_var_q95_GSST_0)
+    dNs_var_q10_GSSTs_0.append(dNs_var_q10_GSST_0)
+    dNs_var_q90_GSSTs_0.append(dNs_var_q90_GSST_0)
 
     Ns_avgs_GSST_1, Ns_stds_GSST_1, dNs_avgs_GSST_1, dNs_stds_GSST_1 = jax.vmap(
         dgllb.gsst.compute_Nfinal_and_dNfinal__times__sample_Ninit,
@@ -106,8 +106,8 @@ for tau_mol in taus_mol:
     dNs_avg_std_GSST_1 = jnp.std(dNs_avgs_GSST_1, axis=0)
     dNs_var_avg_GSST_1 = jnp.mean(dNs_stds_GSST_1**2, axis=0)
     dNs_var_std_GSST_1 = jnp.std(dNs_stds_GSST_1**2, axis=0)
-    dNs_var_q05_GSST_1 = jnp.percentile(dNs_stds_GSST_1**2, q=10, axis=0)
-    dNs_var_q95_GSST_1 = jnp.percentile(dNs_stds_GSST_1**2, q=90, axis=0)
+    dNs_var_q10_GSST_1 = jnp.percentile(dNs_stds_GSST_1**2, q=10, axis=0)
+    dNs_var_q90_GSST_1 = jnp.percentile(dNs_stds_GSST_1**2, q=90, axis=0)
 
     Ns_avg_avg_GSSTs_1.append(Ns_avg_avg_GSST_1)
     Ns_var_avg_GSSTs_1.append(Ns_var_avg_GSST_1)
@@ -115,8 +115,8 @@ for tau_mol in taus_mol:
     dNs_avg_std_GSSTs_1.append(dNs_avg_std_GSST_1)
     dNs_var_avg_GSSTs_1.append(dNs_var_avg_GSST_1)
     dNs_var_std_GSSTs_1.append(dNs_var_std_GSST_1)
-    dNs_var_q05_GSSTs_1.append(dNs_var_q05_GSST_1)
-    dNs_var_q95_GSSTs_1.append(dNs_var_q95_GSST_1)
+    dNs_var_q10_GSSTs_1.append(dNs_var_q10_GSST_1)
+    dNs_var_q90_GSSTs_1.append(dNs_var_q90_GSST_1)
 
 
 def perform_fit__exp(xs, ys):
@@ -172,18 +172,18 @@ fig = plt.figure(figsize=(fig_width, fig_height), constrained_layout=True)
 ax = fig.add_subplot()
 ax.set_title(r'GS-ST @ $\tau = 0.003$')
 ax.errorbar(ts_eval, dNs_var_avg_GSSTs_0[0]/dN_ana**2,
-            jnp.array([dNs_var_avg_GSSTs_0[0]-dNs_var_q05_GSSTs_0[0],
-                       dNs_var_q95_GSSTs_0[0]-dNs_var_avg_GSSTs_0[0]])/dN_ana**2,
+            jnp.array([dNs_var_avg_GSSTs_0[0]-dNs_var_q10_GSSTs_0[0],
+                       dNs_var_q90_GSSTs_0[0]-dNs_var_avg_GSSTs_0[0]])/dN_ana**2,
             marker='s', linestyle='', capsize=3,
             label='w/o TC', color='gsst1')
 ax.errorbar(ts_eval, dNs_var_avg_GSSTs_1[0]/dN_ana**2,
-            jnp.array([dNs_var_avg_GSSTs_1[0]-dNs_var_q05_GSSTs_1[0],
-                       dNs_var_q95_GSSTs_1[0]-dNs_var_avg_GSSTs_1[0]])/dN_ana**2,
+            jnp.array([dNs_var_avg_GSSTs_1[0]-dNs_var_q10_GSSTs_1[0],
+                       dNs_var_q90_GSSTs_1[0]-dNs_var_avg_GSSTs_1[0]])/dN_ana**2,
             marker='s', linestyle='', capsize=3,
             label='w/ TC', color='gsst0')
 ax.errorbar(ts_eval, dNs_var_avg_GSSTs_0[1]/dN_ana**2,
-            jnp.array([dNs_var_avg_GSSTs_0[1]-dNs_var_q05_GSSTs_0[1],
-                       dNs_var_q95_GSSTs_0[1]-dNs_var_avg_GSSTs_0[1]])/dN_ana**2,
+            jnp.array([dNs_var_avg_GSSTs_0[1]-dNs_var_q10_GSSTs_0[1],
+                       dNs_var_q90_GSSTs_0[1]-dNs_var_avg_GSSTs_0[1]])/dN_ana**2,
             marker='s', linestyle='', capsize=3,
             color='black', alpha=0.0)
 ax.plot(ts_eval, y0*jnp.exp(l*jnp.array(ts_eval))/dN_ana**2, linestyle='dashed', color='black',
@@ -205,13 +205,13 @@ fig = plt.figure(figsize=(fig_width, fig_height), constrained_layout=True)
 ax = fig.add_subplot()
 ax.set_title(r'GS-ST @ $\tau = 0.030$')
 ax.errorbar(ts_eval, dNs_var_avg_GSSTs_0[1]/dN_ana**2,
-            jnp.array([dNs_var_avg_GSSTs_0[1]-dNs_var_q05_GSSTs_0[1],
-                       dNs_var_q95_GSSTs_0[1]-dNs_var_avg_GSSTs_0[1]])/dN_ana**2,
+            jnp.array([dNs_var_avg_GSSTs_0[1]-dNs_var_q10_GSSTs_0[1],
+                       dNs_var_q90_GSSTs_0[1]-dNs_var_avg_GSSTs_0[1]])/dN_ana**2,
             marker='s', linestyle='', capsize=3,
             label='w/o TC', color='gsst1')
 ax.errorbar(ts_eval, dNs_var_avg_GSSTs_1[1]/dN_ana**2,
-            jnp.array([dNs_var_avg_GSSTs_1[1]-dNs_var_q05_GSSTs_1[1],
-                       dNs_var_q95_GSSTs_1[1]-dNs_var_avg_GSSTs_1[1]])/dN_ana**2,
+            jnp.array([dNs_var_avg_GSSTs_1[1]-dNs_var_q10_GSSTs_1[1],
+                       dNs_var_q90_GSSTs_1[1]-dNs_var_avg_GSSTs_1[1]])/dN_ana**2,
             marker='s', linestyle='', capsize=3,
             label='w/ TC', color='gsst0')
 ax.plot(ts_eval, 3.8e-4 * jnp.ones_like(jnp.array(ts_eval)), linestyle='dashed', color='black')
@@ -231,12 +231,10 @@ fig = plt.figure(figsize=(fig_width, fig_height), constrained_layout=True)
 ax = fig.add_subplot()
 ax.set_title(r'GS-ST @ $\tau = 0.030$')
 ax.errorbar(ts_eval, dNs_var_avg_GSSTs_1[1]/dN_ana**2,
-            jnp.array([dNs_var_avg_GSSTs_1[1]-dNs_var_q05_GSSTs_1[1],
-                       dNs_var_q95_GSSTs_1[1]-dNs_var_avg_GSSTs_1[1]])/dN_ana**2,
+            jnp.array([dNs_var_avg_GSSTs_1[1]-dNs_var_q10_GSSTs_1[1],
+                       dNs_var_q90_GSSTs_1[1]-dNs_var_avg_GSSTs_1[1]])/dN_ana**2,
             marker='s', linestyle='', capsize=3,
             label='w/ TC', color='gsst0')
-# ax.plot(ts_eval, 1/(6 * tau_time) * drtotdk_avg**2/rtot_avg * ts_eval**2 /dN_ana**2, \
-#         color='black', linestyle='dashed', label=r'$\sim t^2$')
 ax.plot(ts_eval, fit_quadratic(ts_eval, dNs_var_avg_GSSTs_1[1])*ts_eval**2 / dN_ana**2, \
         color='black', linestyle='dashed', label=r'$\sim t^2$')
 ax.set_xlabel(r'time $t$')
