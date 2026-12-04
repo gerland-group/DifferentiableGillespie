@@ -5,6 +5,7 @@ from scipy.signal import find_peaks
 import jax
 import jax.numpy as jnp
 import numpy as np
+import sys
 
 import dgillespie.repr as dgllr
 
@@ -16,7 +17,7 @@ dN_init = jnp.zeros((3,3))
 
 ############################# estimator parameters #############################
 use_timescore = True
-N_runs = 1_000
+N_runs = 10_000
 N_runs_ref = 50_000
 lr = 0.10
 
@@ -43,7 +44,7 @@ def perform_fit(ks_ref, ks_init, key):
     ts_eval = jnp.linspace(0, t_max, 10)
     key, subkey = jax.random.split(key)
     subkeys = jax.random.split(subkey, N_runs_ref)
-    _, _, Nss_ref, _, _, _, _ = jax.vmap(
+    _, _, Nss_ref, _, _, _ = jax.vmap(
         dgllr.ap.multiple_steps__times,
         in_axes=(None, None, None, None, 0)
     )(
@@ -79,18 +80,37 @@ if not params_fit_path.exists():
              jnp.full((3, params__truth_init.shape[1], params__truth_init.shape[2]),
                       jnp.nan))
 
+# # run locally 
+# key = jax.random.PRNGKey(0)
+# for i in range(params__truth_init.shape[1]):
+#     ks_ref = params__truth_init[0,i]
+#     ks_init = params__truth_init[1,i]
+#     key, subkey = jax.random.split(key)
+#     ks_fit, mse_fit, n_steps = perform_fit(ks_ref, ks_init, subkey)
+#     dir = './data/'
+#     mses = jnp.load(mses_path)
+#     mses = mses.at[i].set(mse_fit)
+#     jnp.save(mses_path, mses)
+#     params__fit = jnp.load(params_fit_path)
+#     params__fit = params__fit.at[0,i].set(ks_ref)
+#     params__fit = params__fit.at[1,i].set(ks_init)
+#     params__fit = params__fit.at[2,i].set(ks_fit)
+#     jnp.save(params_fit_path, params__fit)
+
+# run via cluster
 key = jax.random.PRNGKey(0)
-for i in range(params__truth_init.shape[1]):
-    ks_ref = params__truth_init[0,i]
-    ks_init = params__truth_init[1,i]
-    key, subkey = jax.random.split(key)
-    ks_fit, mse_fit, n_steps = perform_fit(ks_ref, ks_init, subkey)
-    dir = './data/'
-    mses = jnp.load(mses_path)
-    mses = mses.at[i].set(mse_fit)
-    jnp.save(mses_path, mses)
-    params__fit = jnp.load(params_fit_path)
-    params__fit = params__fit.at[0,i].set(ks_ref)
-    params__fit = params__fit.at[1,i].set(ks_init)
-    params__fit = params__fit.at[2,i].set(ks_fit)
-    jnp.save(params_fit_path, params__fit)
+i = int(sys.argv[1])
+print(f'parameter set: {i:d}')
+ks_ref = params__truth_init[0,i]
+ks_init = params__truth_init[1,i]
+key, subkey = jax.random.split(key)
+ks_fit, mse_fit, n_steps = perform_fit(ks_ref, ks_init, subkey)
+dir = './data/'
+mses = jnp.load(mses_path)
+mses = mses.at[i].set(mse_fit)
+jnp.save(mses_path, mses)
+params__fit = jnp.load(params_fit_path)
+params__fit = params__fit.at[0,i].set(ks_ref)
+params__fit = params__fit.at[1,i].set(ks_init)
+params__fit = params__fit.at[2,i].set(ks_fit)
+jnp.save(params_fit_path, params__fit)

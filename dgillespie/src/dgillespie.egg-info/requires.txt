@@ -2,6 +2,8 @@ jax
 jaxopt
 tqdm
 matplotlib
+scipy
+numpy
 
 [cuda12]
 jax[cuda12]

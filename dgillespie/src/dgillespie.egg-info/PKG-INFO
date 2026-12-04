@@ -10,6 +10,8 @@ Requires-Dist: jax
 Requires-Dist: jaxopt
 Requires-Dist: tqdm
 Requires-Dist: matplotlib
+Requires-Dist: scipy
+Requires-Dist: numpy
 Provides-Extra: cuda12
 Requires-Dist: jax[cuda12]; extra == "cuda12"
 Provides-Extra: cuda13

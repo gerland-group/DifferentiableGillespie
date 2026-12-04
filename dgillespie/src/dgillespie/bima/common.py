@@ -5,6 +5,9 @@ import jax
 jax.config.update('jax_enable_x64', True)
 import jax.numpy as jnp
 
+@partial(jax.jit, static_argnames=['axis'])
+def leave_out_mean(values, value_avg, axis=0):
+    return (values.shape[axis] * value_avg - values) / (values.shape[axis] - 1)
 
 @jax.custom_jvp
 def soft_relu(x, scale=1e-20):
@@ -129,6 +132,7 @@ def compute_molecule_number_distribution_steady_state_exact(k, W, dW):
     # perform SVD to find the non-trivial zeros (eigenvectors w/ eigenvalue 0)
     _, D, Vt = jnp.linalg.svd(W)
     ps = Vt.T[:,-1]
+    ps = jnp.where(jnp.sum(ps) < 0, -ps, ps)
     ps = soft_relu(ps)
     ps /= jnp.sum(ps)
     return ps

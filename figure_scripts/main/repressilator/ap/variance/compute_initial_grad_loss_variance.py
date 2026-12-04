@@ -6,6 +6,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 import tqdm
+import sys
 
 import dgillespie.repr as dgllr
 
@@ -40,7 +41,7 @@ def analyse_gradient_quality(i):
     ts_eval = jnp.linspace(0, t_max, 10)
     key, subkey = jax.random.split(key)
     subkeys = jax.random.split(subkey, N_runs_ref)
-    _, _, Nss_ref,  _, _, _, _ = jax.vmap(
+    _, _, Nss_ref,  _, _, _ = jax.vmap(
         dgllr.ap.multiple_steps__times,
         in_axes=(None, None, None, None, 0)
     )(
@@ -70,9 +71,17 @@ if not dmsess_path.exists():
                  jnp.nan)
             )
 
+# local
 for i in tqdm.tqdm(range(params__truth_and_init.shape[1]),
                    total=params__truth_and_init.shape[1]):
     dmses = analyse_gradient_quality(i)
     dmsess = jnp.load(dmsess_path)
     dmsess = dmsess.at[i].set(dmses)
     jnp.save(dmsess_path, dmsess)
+
+# # cluster
+# i = int(sys.argv[1])
+# dmses = analyse_gradient_quality(i)
+# dmsess = jnp.load(dmsess_path)
+# dmsess = dmsess.at[i].set(dmses)
+# jnp.save(dmsess_path, dmsess)

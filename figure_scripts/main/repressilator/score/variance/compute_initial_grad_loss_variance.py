@@ -12,7 +12,7 @@ import dgillespie.repr as dgllr
 ############################## system parameters ###############################
 params__truth_and_init = jnp.load('../../params__truth_init.npy')
 use_timescore = True
-N_runs_in = 1_000
+N_runs_in = 10_000
 N_runs_out = 50
 
 def analyse_gradient_quality(i):

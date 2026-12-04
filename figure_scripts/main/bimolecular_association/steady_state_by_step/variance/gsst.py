@@ -26,7 +26,6 @@ Ns_steps = tuple([int(el) for el in jnp.arange(1, 2510, 250)])
 ############################# sampling parameters ##############################
 N_runs_out = 10
 N_runs_in = 10_000
-# taus_mol = jnp.array([1e-3, 3e-2])
 taus_mol = jnp.array([3e-3, 3e-2])
 tau_time = None
 use_soft = False

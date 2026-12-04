@@ -171,6 +171,7 @@ def multiple_steps__times(
     crossed = jnp.zeros((n_eval,), dtype=bool)
 
     # initial state
+    key, subkey = jax.random.split(key)
     i0 = jnp.asarray(0)
     t0 = jnp.asarray(0.0)
     N0 = jnp.asarray(N_init)
@@ -179,7 +180,7 @@ def multiple_steps__times(
     state0 = (i0, t0, N0, \
               mol_score0, time_score_cum0, \
               ts_eval_out, Ns_eval_out, \
-              mol_scores_eval_out, time_scores_eval_out, crossed, key
+              mol_scores_eval_out, time_scores_eval_out, crossed, subkey
     )
 
     def cond_func(state):
@@ -210,16 +211,16 @@ def multiple_steps__times(
         time_score_cum_out = (
             time_score_cum_in + (1.0 / rtot - dt) * drtot
         )
-
+        
         # write time and copy number to state vector (if evaluation time crossed)
         just_crossed = (~crossed) & (t_out > ts_eval)
         ts_eval_out = jnp.where(just_crossed, t_in, ts_eval_out)
         Ns_eval_out = jnp.where(just_crossed, N_in, Ns_eval_out)
         mol_scores_eval_out = jnp.where(
-            just_crossed, mol_score_in, mol_scores_eval_out
+            just_crossed, mol_score_out, mol_scores_eval_out
         )
         time_scores_eval_out = jnp.where(
-            just_crossed, time_score_cum_in, time_scores_eval_out
+            just_crossed, time_score_cum_out, time_scores_eval_out
         )
         crossed = crossed | (t_out > ts_eval)
 
@@ -298,10 +299,10 @@ def multiple_steps__times__sample_Ninit(
         ts_eval_out = jnp.where(just_crossed, t_in, ts_eval_out)
         Ns_eval_out = jnp.where(just_crossed, N_in, Ns_eval_out)
         mol_scores_eval_out = jnp.where(
-            just_crossed, mol_score_in, mol_scores_eval_out
+            just_crossed, mol_score_out, mol_scores_eval_out
         )
         time_scores_eval_out = jnp.where(
-            just_crossed, time_score_cum_in, time_scores_eval_out
+            just_crossed, time_score_cum_out, time_scores_eval_out
         )
         dmol_scores_eval_out = jnp.where(
             just_crossed, dscore, dmol_scores_eval_out
@@ -397,9 +398,10 @@ def compute_Nfinal_and_dNfinal__nsteps_given_steps__sample_Ninit(
 
     # compute value (mean and std) and gradient (mean and std)
     Ns_avg = jnp.mean(Nss_eval, axis=0)
+    Ns_avglo = common.leave_out_mean(Nss_eval, Ns_avg, axis=0)
     Ns_std = jnp.std(Nss_eval, axis=0)
-    dNs_avg = jnp.mean( (Nss_eval-Ns_avg) * scoress_eval, axis=0)
-    dNs_std = jnp.std( (Nss_eval-Ns_avg) * scoress_eval, axis=0)
+    dNs_avg = jnp.mean( (Nss_eval-Ns_avglo) * scoress_eval, axis=0)
+    dNs_std = jnp.std( (Nss_eval-Ns_avglo) * scoress_eval, axis=0)
     scores_std = jnp.std( scoress_eval, axis=0)
 
     return Ns_avg, Ns_std, dNs_avg, dNs_std, scores_std, Nss_eval-Ns_avg, scoress_eval, Nss_eval
@@ -421,12 +423,37 @@ def compute_Nfinal_and_dNfinal__time(
     # compute value (mean and std) and gradient (mean and std)
     # only evaluating at one timestep, i.e., 0th index
     N_avg = jnp.mean(Nss[:,0])
+    N_avglo = common.leave_out_mean(Nss[:,0], N_avg)
     N_std = jnp.std(Nss[:,0])
-    dN_avg = jnp.mean( scoress[:,0] * (Nss[:,0] - N_avg) )
-    dN_std = jnp.std( scoress[:,0] * (Nss[:,0] - N_avg) )
-    NdN_cov = jnp.cov(Nss[:,0], scoress[:,0] * (Nss[:,0] - N_avg))
+    dN_avg = jnp.mean( scoress[:,0] * (Nss[:,0] - N_avglo) )
+    dN_std = jnp.std( scoress[:,0] * (Nss[:,0] - N_avglo) )
+    NdN_cov = jnp.cov(Nss[:,0], scoress[:,0] * (Nss[:,0] - N_avglo))
 
     return N_avg, N_std, dN_avg, dN_std, NdN_cov
+
+
+def compute_Nfinal_and_dNfinal__times(
+    k, N_init, ts_eval, N_runs, params_common, use_time_score, key
+):
+    # run simulations
+    key, subkey = jax.random.split(key)
+    subkeys = jax.random.split(subkey, N_runs)
+
+    _, Nss, scoress = jax.vmap(
+        multiple_steps__times,
+        in_axes=(None, None, None, None, None, 0)
+    )(
+        k, ts_eval, N_init, params_common, use_time_score, subkeys
+    )
+
+    # compute value (mean and std) and gradient (mean and std)
+    Ns_avg = jnp.mean(Nss, axis=0)
+    Ns_avglo = common.leave_out_mean(Nss, Ns_avg, axis=0)
+    Ns_std = jnp.std(Nss, axis=0)
+    dNs_avg = jnp.mean( scoress * (Nss - Ns_avglo), axis=0)
+    dNs_std = jnp.std( scoress * (Nss - Ns_avglo), axis=0)
+
+    return Ns_avg, Ns_std, dNs_avg, dNs_std
 
 
 def compute_Nfinal_and_dNfinal__times__sample_Ninit(
@@ -445,9 +472,10 @@ def compute_Nfinal_and_dNfinal__times__sample_Ninit(
 
     # compute value (mean and std) and gradient (mean and std)
     Ns_avg = jnp.mean(Nss, axis=0)
+    Ns_avglo = common.leave_out_mean(Nss, Ns_avg, axis=0)
     Ns_std = jnp.std(Nss, axis=0)
-    dNs_avg = jnp.mean( scoress * (Nss - Ns_avg), axis=0)
-    dNs_std = jnp.std( scoress * (Nss - Ns_avg), axis=0)
+    dNs_avg = jnp.mean( scoress * (Nss - Ns_avglo), axis=0)
+    dNs_std = jnp.std( scoress * (Nss - Ns_avglo), axis=0)
 
     return  Ns_avg, Ns_std, dNs_avg, dNs_std, \
             scoress, mol_scoress, time_scoress, dmol_scoress, dtime_scoress, Ns_steps
@@ -466,6 +494,8 @@ def compute_Nfinal_and_dNfinal__stationary(
     )(
         k, N_steps, N_init, params_common, subkeys
     )
+    key, subkey = jax.random.split(key)
+    subkeys = jax.random.split(subkey, N_runs//2)
     _, Ns1, scores1, _, _, _ = jax.vmap(
         multiple_steps__nsteps,
         in_axes=(None, None, None, None, 0)
@@ -486,9 +516,11 @@ def compute_Nfinal_and_dNfinal__stationary(
 
     # evaluate lifetimes and lifetime gradients
     A = jnp.mean(Ns*rinvs)
+    A_lo = common.leave_out_mean(Ns*rinvs, A, axis=0)
     B = jnp.mean(rinvs)
-    dA = jnp.mean( (Ns*rinvs - A) * scores) + jnp.mean(Ns * drinvsdk)
-    dB = jnp.mean( (rinvs - B) * scores) + jnp.mean(drinvsdk)
+    B_lo = common.leave_out_mean(rinvs, B, axis=0)
+    dA = jnp.mean( (Ns*rinvs - A_lo) * scores) + jnp.mean(Ns * drinvsdk)
+    dB = jnp.mean( (rinvs - B_lo) * scores) + jnp.mean(drinvsdk)
 
     N_avg = A/B
     dN_avg = dA/B - A/B**2 * dB

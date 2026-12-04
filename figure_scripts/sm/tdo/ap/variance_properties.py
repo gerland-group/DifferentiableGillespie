@@ -106,7 +106,6 @@ ax.legend(handles=[handles[1], handles[2], handles[0]],
           labels=[labels[1], labels[2], labels[0]],
           loc=2, bbox_to_anchor=(-0.03, 1.03), handletextpad=0.5, handlelength=1.0)
 ax.set_xlabel(r'time $t$')
-ax.set_ylim([1e-1,1e3])
 ax.set_ylabel(r'rel. var. of $\mathcal{G}(N(t))$')
 ax.set_xscale("log")
 ax.set_yscale("log")

@@ -86,7 +86,6 @@ for i in range(params__truth_init.shape[1]):
     ks_init = params__truth_init[1,i]
     key, subkey = jax.random.split(key)
     ks_fit, mse_fit, n_steps = perform_fit(ks_ref, ks_init, subkey)
-    dir = './data/'
     mses = jnp.load(mses_path)
     mses = mses.at[i].set(mse_fit)
     jnp.save(mses_path, mses)

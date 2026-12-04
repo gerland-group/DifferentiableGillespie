@@ -61,9 +61,9 @@ def single_step(
     jump = 2 * jnp.argmax(xi_jump < jnp.array([wd, w_new]) / w_new) - 1
     dN_alternative_new = (-1) * jump
     ## sample time
-    key, subkey = jax.random.split(key)
-    xi_dt_alternative_new = jax.random.uniform(subkey)
-    dt_alternative_new = -1 / rtot_primal * jnp.log(xi_dt_alternative_new)
+    # key, subkey = jax.random.split(key)
+    # xi_dt_alternative_new = jax.random.uniform(subkey)
+    dt_alternative_new = -1 / rtot_primal * jnp.log(xi_dt_primal)
 
     # propagate the old alternative path
     w_old = w_in
@@ -96,9 +96,9 @@ def single_step(
         ),
         t_primal_in,
     )
-
+    accepted_alternative = (xi2 < w_new / w_out)
     return t_primal_out, t_alternative_out, N_primal_out, N_alternative_out, \
-           w_out, rtot_primal, drtot_primal
+           w_out, rtot_primal, drtot_primal, accepted_alternative
 
 
 @partial(jax.jit, static_argnames=["params_common"])
@@ -151,7 +151,7 @@ def multiple_steps__nsteps(k, N_steps, N_init, params_common, key):
         t_primal_in, t_alternative_in, N_primal_in, N_alternative_in, weight_in, key = carry
         key, subkey = jax.random.split(key)
         t_primal_out, t_alternative_out, N_primal_out, N_alternative_out, \
-        weight_out, _, _ = single_step(
+        weight_out, _, _, _ = single_step(
             k, t_primal_in, t_alternative_in, N_primal_in, N_alternative_in,
             weight_in, params_common, subkey
         )
@@ -221,21 +221,16 @@ def multiple_steps__times(k, ts_eval, N_init, params_common, key):
         return ~all_done
 
     def body_func(state):
-        i_step, t_primal, t_alt, N_primal, N_alt, weight, time_score_cum, \
+        i_step, t_primal_in, t_alt_in, N_primal_in, N_alt_in, weight_in, time_score_cum_in, \
         ts_primal_eval, ts_alt_eval, Ns_primal_eval, Ns_alt_eval, \
         traj_weights_eval, time_scores_eval, crossed_primal, crossed_alt, key = state
 
-        t_primal_in = t_primal
-        t_alt_in = t_alt
-        N_primal_in = N_primal
-        N_alt_in = N_alt
-        weight_in = weight
-        time_score_cum_in = time_score_cum
+        both_crossed_before = crossed_primal & crossed_alt
 
         key, subkey = jax.random.split(key)
 
         t_primal_out, t_alt_out, N_primal_out, N_alt_out, weight_out, \
-        rtot_primal, drtot_primal = single_step(
+        rtot_primal, drtot_primal, accepted_new = single_step(
             k, t_primal_in, t_alt_in, N_primal_in, N_alt_in, weight_in,
             params_common, subkey
         )
@@ -246,6 +241,37 @@ def multiple_steps__times(k, ts_eval, N_init, params_common, key):
             time_score_cum_in + (1.0 / rtot_primal - dt_primal) * drtot_primal
         )
 
+        # If a new alternative path is selected, replace its saved information
+        # at each unfinished evaluation time with the primal's:
+        # - if only the alternative had crossed, discard its old snapshot
+        #   and reset crossed_alt;
+        # - if only the primal had crossed, copy its snapshot and mark
+        #   the alternative as crossed;
+        # - if neither had crossed, leave the evaluation pending.
+        # Keep completed evaluations unchanged.
+        replace_alt_history = accepted_new & (~both_crossed_before)
+        crossed_alt = jnp.where(
+            replace_alt_history, crossed_primal, crossed_alt
+        )
+        ts_alt_eval = jnp.where(
+            replace_alt_history, ts_primal_eval, ts_alt_eval
+        )
+        Ns_alt_eval = jnp.where(
+            replace_alt_history, Ns_primal_eval, Ns_alt_eval
+        )
+
+        # Set the ingoing alternative branch: 
+        # If a new alternative path is accepted, its pre-state is the pre-state
+        # of the primal state. 
+        # If an existing alternative path is continued, its pre-state is simply
+        # the provided N_alt_in.
+        t_alt_in_updated = jnp.where(
+            accepted_new, t_primal_in, t_alt_in
+        )
+        N_alt_in_updated = jnp.where(
+            accepted_new, N_primal_in, N_alt_in
+        )
+
         # primal crossings: first time t_primal_out exceeds each eval time
         primal_gt = t_primal_out > ts_eval
         just_crossed_p = (~crossed_primal) & primal_gt
@@ -254,23 +280,32 @@ def multiple_steps__times(k, ts_eval, N_init, params_common, key):
         ts_primal_eval = jnp.where(just_crossed_p, t_primal_in, ts_primal_eval)
         Ns_primal_eval = jnp.where(just_crossed_p, N_primal_in, Ns_primal_eval)
 
-        # score at eval is the cumulant before the crossing step
+        # time score
         time_scores_eval = jnp.where(
-            just_crossed_p, time_score_cum_in, time_scores_eval
+            just_crossed_p, time_score_cum_out, time_scores_eval
         )
 
-        crossed_primal = crossed_primal | primal_gt
-
-        # alternative crossings
+        # alternative crossings, accounting for the potential branch replacement
         alt_gt = t_alt_out > ts_eval
         just_crossed_a = (~crossed_alt) & alt_gt
 
-        ts_alt_eval = jnp.where(just_crossed_a, t_alt_in, ts_alt_eval)
-        Ns_alt_eval = jnp.where(just_crossed_a, N_alt_in, Ns_alt_eval)
-        traj_weights_eval = jnp.where(just_crossed_a, weight_in, traj_weights_eval)
+        ts_alt_eval = jnp.where(just_crossed_a, t_alt_in_updated, ts_alt_eval)
+        Ns_alt_eval = jnp.where(just_crossed_a, N_alt_in_updated, Ns_alt_eval)
 
+        # update the crossed indicator arrays        
+        crossed_primal = crossed_primal | primal_gt
         crossed_alt = crossed_alt | alt_gt
 
+        # save the weight if primal and alternative both just crossed the evaluation time
+        just_both_crossed = (
+            ~both_crossed_before 
+            & crossed_primal
+            & crossed_alt
+        )
+        traj_weights_eval = jnp.where(
+            just_both_crossed, weight_out, traj_weights_eval
+        )
+        
         return i_step + 1, t_primal_out, t_alt_out, N_primal_out, N_alt_out, \
                weight_out, time_score_cum_out, ts_primal_eval, ts_alt_eval, \
                Ns_primal_eval, Ns_alt_eval, traj_weights_eval, time_scores_eval, \
@@ -293,16 +328,12 @@ def multiple_steps__times__sample_Ninit(k, ts_eval, params_common, key):
     # output arrays: only values at evaluation times
     ts_primal_eval = jnp.full((n_eval,), jnp.nan)
     ts_alt_eval = jnp.full((n_eval,), jnp.nan)
-
     Ns_primal_eval = jnp.full((n_eval,), jnp.nan)
     Ns_alt_eval = jnp.full((n_eval,), jnp.nan)
-
     step_primal_eval = jnp.full((n_eval,), jnp.nan)
     step_alt_eval = jnp.full((n_eval,), jnp.nan)
-
     traj_weights_eval = jnp.full((n_eval,), jnp.nan)
     time_scores_eval = jnp.full((n_eval,), jnp.nan)
-
     crossed_primal = jnp.zeros((n_eval,), dtype=bool)
     crossed_alt = jnp.zeros((n_eval,), dtype=bool)
 
@@ -317,22 +348,17 @@ def multiple_steps__times__sample_Ninit(k, ts_eval, params_common, key):
         return ~all_done
 
     def body_func(state):
-        i_step, t_primal, t_alt, N_primal, N_alt, weight, time_score_cum, \
+        i_step, t_primal_in, t_alt_in, N_primal_in, N_alt_in, weight_in, time_score_cum_in, \
         ts_primal_eval, ts_alt_eval, Ns_primal_eval, Ns_alt_eval, \
         step_primal_eval, step_alt_eval, traj_weights_eval, time_scores_eval, \
         crossed_primal, crossed_alt, key = state
 
-        t_primal_in = t_primal
-        t_alt_in = t_alt
-        N_primal_in = N_primal
-        N_alt_in = N_alt
-        weight_in = weight
-        time_score_cum_in = time_score_cum
+        both_crossed_before = crossed_primal & crossed_alt
 
         key, subkey = jax.random.split(key)
 
         t_primal_out, t_alt_out, N_primal_out, N_alt_out, weight_out, \
-        rtot_primal, drtot_primal = single_step(
+        rtot_primal, drtot_primal, accepted_new = single_step(
             k, t_primal_in, t_alt_in, N_primal_in, N_alt_in, weight_in,
             params_common, subkey
         )
@@ -343,6 +369,40 @@ def multiple_steps__times__sample_Ninit(k, ts_eval, params_common, key):
             time_score_cum_in + (1.0 / rtot_primal - dt_primal) * drtot_primal
         )
 
+        # If a new alternative path is selected, replace its saved information
+        # at each unfinished evaluation time with the primal's:
+        # - if only the alternative had crossed, discard its old snapshot
+        #   and reset crossed_alt;
+        # - if only the primal had crossed, copy its snapshot and mark
+        #   the alternative as crossed;
+        # - if neither had crossed, leave the evaluation pending.
+        # Keep completed evaluations unchanged.
+        replace_alt_history = accepted_new & (~both_crossed_before)
+        crossed_alt = jnp.where(
+            replace_alt_history, crossed_primal, crossed_alt
+        )
+        ts_alt_eval = jnp.where(
+            replace_alt_history, ts_primal_eval, ts_alt_eval
+        )
+        Ns_alt_eval = jnp.where(
+            replace_alt_history, Ns_primal_eval, Ns_alt_eval
+        )
+        step_alt_eval = jnp.where(
+           replace_alt_history, step_primal_eval, step_alt_eval
+        )
+        
+        # Set the ingoing alternative branch: 
+        # If a new alternative path is accepted, its pre-state is the pre-state
+        # of the primal state. 
+        # If an existing alternative path is continued, its pre-state is simply
+        # the provided N_alt_in.
+        t_alt_in_updated = jnp.where(
+            accepted_new, t_primal_in, t_alt_in
+        )
+        N_alt_in_updated = jnp.where(
+            accepted_new, N_primal_in, N_alt_in
+        )
+        
         # primal crossings: first time t_primal_out exceeds each eval time
         primal_gt = t_primal_out > ts_eval
         just_crossed_p = (~crossed_primal) & primal_gt
@@ -354,22 +414,31 @@ def multiple_steps__times__sample_Ninit(k, ts_eval, params_common, key):
 
         # score at eval is the cumulant before the crossing step
         time_scores_eval = jnp.where(
-            just_crossed_p, time_score_cum_in, time_scores_eval
+            just_crossed_p, time_score_cum_out, time_scores_eval
         )
-
-        crossed_primal = crossed_primal | primal_gt
 
         # alternative crossings
         alt_gt = t_alt_out > ts_eval
         just_crossed_a = (~crossed_alt) & alt_gt
 
-        ts_alt_eval = jnp.where(just_crossed_a, t_alt_in, ts_alt_eval)
-        Ns_alt_eval = jnp.where(just_crossed_a, N_alt_in, Ns_alt_eval)
+        ts_alt_eval = jnp.where(just_crossed_a, t_alt_in_updated, ts_alt_eval)
+        Ns_alt_eval = jnp.where(just_crossed_a, N_alt_in_updated, Ns_alt_eval)
         step_alt_eval = jnp.where(just_crossed_a, i_step + 1, step_alt_eval)
-        traj_weights_eval = jnp.where(just_crossed_a, weight_in, traj_weights_eval)
 
+        # update the crossed indicator arrays        
+        crossed_primal = crossed_primal | primal_gt
         crossed_alt = crossed_alt | alt_gt
 
+        # save the weight if primal and alternative both just crossed the evaluation time
+        just_both_crossed = (
+            ~both_crossed_before 
+            & crossed_primal
+            & crossed_alt
+        )
+        traj_weights_eval = jnp.where(
+            just_both_crossed, weight_out, traj_weights_eval
+        )
+        
         return i_step + 1, t_primal_out, t_alt_out, N_primal_out, N_alt_out, \
                weight_out, time_score_cum_out, ts_primal_eval, ts_alt_eval, \
                Ns_primal_eval, Ns_alt_eval, step_primal_eval, step_alt_eval, \
@@ -411,7 +480,7 @@ def multiple_steps__nsteps_given_steps__sample_Ninit(k, Ns_steps, params_common,
         t_primal_in, t_alternative_in, N_primal_in, N_alternative_in, weight_in, key = carry
         key, subkey = jax.random.split(key)
         t_primal_out, t_alternative_out, N_primal_out, N_alternative_out, \
-        weight_out, _, _ = single_step(
+        weight_out, _, _, _ = single_step(
             k, t_primal_in, t_alternative_in, N_primal_in, N_alternative_in,
             weight_in, params_common, subkey
         )
@@ -465,12 +534,13 @@ def compute_Nfinal_and_dNfinal__time(
     # compute value (mean and std) and gradient (mean and std)
     # only evaluating at one timestep, i.e., last index
     N_avg = jnp.mean(Nss_primal[:, -1])
+    N_avglo = common.leave_out_mean(Nss_primal[:,-1], N_avg)
     N_std = jnp.std(Nss_primal[:, -1])
     dN_avg = jnp.where(
         use_time_score,
         jnp.mean(
             wss[:, -1] * (Nss_alt[:, -1] - Nss_primal[:, -1])
-            + time_scoress[:, -1] * (Nss_primal[:, -1] - N_avg)
+            + time_scoress[:, -1] * (Nss_primal[:, -1] - N_avglo)
         ),
         jnp.mean(wss[:, -1] * (Nss_alt[:, -1] - Nss_primal[:, -1])),
     )
@@ -478,7 +548,7 @@ def compute_Nfinal_and_dNfinal__time(
         use_time_score,
         jnp.std(
             wss[:, -1] * (Nss_alt[:, -1] - Nss_primal[:, -1])
-            + time_scoress[:, -1] * (Nss_primal[:, -1] - N_avg)
+            + time_scoress[:, -1] * (Nss_primal[:, -1] - N_avglo)
         ),
         jnp.std(wss[:, -1] * (Nss_alt[:, -1] - Nss_primal[:, -1])),
     )
@@ -486,12 +556,44 @@ def compute_Nfinal_and_dNfinal__time(
         use_time_score,
         jnp.cov(
             wss[:, -1] * (Nss_alt[:, -1] - Nss_primal[:, -1])
-            + time_scoress[:, -1] * (Nss_primal[:, -1] - N_avg),
+            + time_scoress[:, -1] * (Nss_primal[:, -1] - N_avglo),
             Nss_primal[:, -1],
         ),
         jnp.cov(wss[:, -1] * (Nss_alt[:, -1] - Nss_primal[:, -1]), Nss_primal[:, -1]),
     )
     return N_avg, N_std, dN_avg, dN_std, NdN_cov
+
+
+def compute_Nfinal_and_dNfinal__times(
+    k, N_init, ts_eval, N_runs, params_common, use_time_score, key
+):
+    # run simulations
+    key, subkey = jax.random.split(key)
+    subkeys = jax.random.split(subkey, N_runs)
+    _, _, Nss_primal, Nss_alt, wss, time_scoress = jax.vmap(
+        multiple_steps__times, 
+        in_axes=(None, None, None, None, 0)
+    )(k, ts_eval, N_init, params_common, subkeys)
+
+    # compute value (mean and std) and gradient (mean and std)
+    Ns_avg = jnp.mean(Nss_primal, axis=0)
+    Ns_avglo = common.leave_out_mean(Nss_primal, Ns_avg, axis=0)
+    Ns_std = jnp.std(Nss_primal, axis=0)
+    dNs_avg = jnp.where(
+        use_time_score,
+        jnp.mean(
+            wss * (Nss_alt - Nss_primal) + time_scoress * (Nss_primal - Ns_avglo), axis=0
+        ),
+        jnp.mean(wss * (Nss_alt - Nss_primal), axis=0),
+    )
+    dNs_std = jnp.where(
+        use_time_score,
+        jnp.std(
+            wss * (Nss_alt - Nss_primal) + time_scoress * (Nss_primal - Ns_avglo), axis=0
+        ),
+        jnp.std(wss * (Nss_alt - Nss_primal), axis=0),
+    )
+    return Ns_avg, Ns_std, dNs_avg, dNs_std
 
 
 def compute_Nfinal_and_dNfinal__times__sample_Ninit(
@@ -506,18 +608,19 @@ def compute_Nfinal_and_dNfinal__times__sample_Ninit(
 
     # compute value (mean and std) and gradient (mean and std)
     Ns_avg = jnp.mean(Nss_primal, axis=0)
+    Ns_avglo = common.leave_out_mean(Nss_primal, Ns_avg, axis=0)
     Ns_std = jnp.std(Nss_primal, axis=0)
     dNs_avg = jnp.where(
         use_time_score,
         jnp.mean(
-            wss * (Nss_alt - Nss_primal) + time_scoress * (Nss_primal - Ns_avg), axis=0
+            wss * (Nss_alt - Nss_primal) + time_scoress * (Nss_primal - Ns_avglo), axis=0
         ),
         jnp.mean(wss * (Nss_alt - Nss_primal), axis=0),
     )
     dNs_std = jnp.where(
         use_time_score,
         jnp.std(
-            wss * (Nss_alt - Nss_primal) + time_scoress * (Nss_primal - Ns_avg), axis=0
+            wss * (Nss_alt - Nss_primal) + time_scoress * (Nss_primal - Ns_avglo), axis=0
         ),
         jnp.std(wss * (Nss_alt - Nss_primal), axis=0),
     )
@@ -643,15 +746,8 @@ def compute_mse_and_dmse__time(
 
 
 def compute_mse_and_dmse__time__multisample(
-    k,
-    N_init,
-    t_final,
-    N_ref_avg,
-    N_runs_in,
-    N_runs_out,
-    params_common,
-    use_time_score,
-    key,
+    k, N_init, t_final, N_ref_avg, N_runs_in, N_runs_out, params_common, 
+    use_time_score, key
 ):
     key, subkey = jax.random.split(key)
     subkeys = jax.random.split(subkey, N_runs_out)

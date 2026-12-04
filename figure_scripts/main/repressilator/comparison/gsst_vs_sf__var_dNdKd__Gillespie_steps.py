@@ -120,8 +120,9 @@ def compute_N_and_dN_for_Nssteps__inner__SF(
         ks, Ns_steps, N_init, dN_init, params_common, use_timescore, subkeys
     )
     Ns_avg = jnp.mean(Nss, axis=0)
-    dNs_avg = jnp.einsum('rsk,rsi->sik', scoress, (Nss - Ns_avg))/N_runs
-    dNs_var = jnp.einsum('rsk,rsi->sik', scoress**2, (Nss - Ns_avg)**2)/N_runs \
+    Ns_avglo = dgllr.common.leave_out_mean(Nss, Ns_avg, axis=0)
+    dNs_avg = jnp.einsum('rsk,rsi->sik', scoress, (Nss - Ns_avglo))/N_runs
+    dNs_var = jnp.einsum('rsk,rsi->sik', scoress**2, (Nss - Ns_avglo)**2)/N_runs \
               - dNs_avg**2
     return jnp.mean(tss, axis=0), jnp.mean(Nss, axis=0), jnp.var(Nss, axis=0), \
            dNs_avg, dNs_var
@@ -208,6 +209,6 @@ ax.errorbar(jnp.array(Ns_steps)[0:i_max], dNs_var_avg_SFm1[:i_max,0,1],
 ax.set_yscale('log')
 ax.set_xscale("log")
 ax.set_xlabel(r"\# Gillespie steps $s$")
-ax.set_ylabel(r'$\operatorname{Var}\,[{\rm d} N_s / {\rm d} K_d]$')
+ax.set_ylabel(r'$\operatorname{Var}\,[{\rm d} N_s / {\rm d} K_{\rm d}]$')
 ax.legend(handletextpad=0.6, handlelength=0.6)
 fig.savefig('./gsst_vs_sf__var_dNdKd__Gillespie_steps.pdf')

@@ -91,7 +91,7 @@ ax.errorbar(taus_mol, (dN0_avg_avgs - dN0_ana)/dN0_ana, dN0_avg_stds/jnp.abs(dN0
 ax.axhline(0, linestyle='dotted', color='black')
 ax.set_xscale('log')
 ax.set_xlabel(r"'temperature' $\tau$")
-ax.set_ylabel('rel. bias')
+ax.set_ylabel(r'rel. bias of $\mathcal{G}(N_0)$')
 fig.savefig('./initial_sample__bias.pdf')
 
 fig = plt.figure(figsize=(fig_width, fig_height), constrained_layout=True)
@@ -103,6 +103,6 @@ ax.plot(taus_mol[0:4], taus_mol[0:4]**(-1), linestyle='dashed', color='black',
 ax.set_xscale('log')
 ax.set_yscale('log')
 ax.set_xlabel(r"'temperature' $\tau$")
-ax.set_ylabel('rel. variance')
+ax.set_ylabel(r'rel. variance of $\mathcal{G}(N_0)$')
 ax.legend(handletextpad=0.5)
 fig.savefig('./initial_sample__variance.pdf')

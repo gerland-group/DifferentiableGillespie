@@ -1,0 +1,106 @@
+{
+  "mode": "timing",
+  "estimator": "SF",
+  "jax_version": "0.11.2",
+  "devices": [
+    "cuda:0"
+  ],
+  "N_parameters": [
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+  ],
+  "parameter_maps": {
+    "3": [
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      2,
+      2,
+      2
+    ],
+    "4": [
+      0,
+      1,
+      1,
+      2,
+      2,
+      2,
+      3,
+      3,
+      3
+    ],
+    "5": [
+      0,
+      1,
+      2,
+      3,
+      3,
+      3,
+      4,
+      4,
+      4
+    ],
+    "6": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      4,
+      5,
+      5,
+      5
+    ],
+    "7": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      6,
+      6
+    ],
+    "8": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      7
+    ],
+    "9": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ]
+  },
+  "N_runs_in": 10000,
+  "N_runs_out": 50,
+  "N_warmups": 2,
+  "seed": 1,
+  "use_time_score": true,
+  "allocator_environment": {
+    "XLA_PYTHON_CLIENT_ALLOCATOR": "<unset>",
+    "XLA_PYTHON_CLIENT_PREALLOCATE": "<unset>",
+    "XLA_PYTHON_CLIENT_MEM_FRACTION": "<unset>"
+  }
+}

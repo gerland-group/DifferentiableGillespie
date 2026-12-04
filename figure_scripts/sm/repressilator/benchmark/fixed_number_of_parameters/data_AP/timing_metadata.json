@@ -1,0 +1,26 @@
+{
+  "mode": "timing",
+  "jax_version": "0.11.2",
+  "devices": [
+    "cuda:0"
+  ],
+  "N_runs_ins": [
+    100,
+    300,
+    1000,
+    3000,
+    10000,
+    30000,
+    100000,
+    300000
+  ],
+  "N_runs_out": 50,
+  "N_warmups": 2,
+  "seed": 0,
+  "use_time_score": true,
+  "allocator_environment": {
+    "XLA_PYTHON_CLIENT_ALLOCATOR": "<unset>",
+    "XLA_PYTHON_CLIENT_PREALLOCATE": "false",
+    "XLA_PYTHON_CLIENT_MEM_FRACTION": "<unset>"
+  }
+}

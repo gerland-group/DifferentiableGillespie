@@ -1,0 +1,36 @@
+{
+  "mode": "timing",
+  "jax_version": "0.11.2",
+  "devices": [
+    "cuda:0"
+  ],
+  "N_runs_ins": [
+    100,
+    300,
+    1000,
+    3000,
+    10000
+  ],
+  "taus_mol": [
+    0.43914925829869994,
+    0.43914925829869994,
+    0.43914925829869994,
+    0.43914925829869994,
+    0.43914925829869994
+  ],
+  "taus_time": [
+    0.11425838719729246,
+    0.11425838719729246,
+    0.11425838719729246,
+    0.11425838719729246,
+    0.11425838719729246
+  ],
+  "N_runs_out": 50,
+  "N_warmups": 2,
+  "seed": 0,
+  "allocator_environment": {
+    "XLA_PYTHON_CLIENT_ALLOCATOR": "<unset>",
+    "XLA_PYTHON_CLIENT_PREALLOCATE": "<unset>",
+    "XLA_PYTHON_CLIENT_MEM_FRACTION": "<unset>"
+  }
+}

@@ -122,7 +122,7 @@ def perform_fit__SF(ks_ref, ks_init, key):
     return ks_fin, mse_fin, n_steps, ks_all, mses_all, dmses_all
 
 
-parameters = jnp.load('../../params__truth_init.py')
+parameters = jnp.load('../params__truth_init.npy')
 
 for i in [22]:
     ks_ref = jnp.array(parameters[0,i], dtype=jnp.float64)

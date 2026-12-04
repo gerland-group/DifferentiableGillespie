@@ -5,15 +5,16 @@ import jax
 jax.config.update("jax_enable_x64", True)
 import jax.numpy as jnp
 
-from dgillespie.repr.common import compute_rates, compute_grad_rates_k, compute_grad_rates_N
+import dgillespie.repr.common as common
 
+@jax.jit
 def single_step(ks, N, dN_init, params_common, use_timescore, key):
     # compute rates
-    rs, rtot = compute_rates(ks, N, params_common)
+    rs, rtot = common.compute_rates(ks, N, params_common)
     # compute gradients of the rates wrt the parameters ks
-    delrs_delk, delrtot_delk = compute_grad_rates_k(ks, N, params_common)
+    delrs_delk, delrtot_delk = common.compute_grad_rates_k(ks, N, params_common)
     # compute gradients of the rates wrt the molecule number
-    delrs_delN, delrtot_delN = compute_grad_rates_N(ks, N, params_common)
+    delrs_delN, delrtot_delN = common.compute_grad_rates_N(ks, N, params_common)
     # compute total derivative of rates wrt the parameters ks
     dN_init_used = jnp.where(~jnp.isnan(dN_init), dN_init, jnp.zeros((len(N), len(ks))))
     drsdk = delrs_delk + jnp.einsum('rm,mk->rk', delrs_delN, dN_init_used)
@@ -107,7 +108,7 @@ def multiple_steps__times(
         just_crossed = (~crossed) & (t_new > ts_eval)
         ts = jnp.where(just_crossed, t_old, ts)
         Ns = jnp.where(just_crossed.reshape((n_eval, 1)), N_old, Ns)
-        scores = jnp.where(just_crossed.reshape((n_eval, 1)), score_old, scores)
+        scores = jnp.where(just_crossed.reshape((n_eval, 1)), score_new, scores)
         crossed = crossed | (t_new > ts_eval)
 
         return (i+1, t_new, N_new, score_new, ts, Ns, scores, crossed, key)
@@ -143,8 +144,9 @@ def compute_mse_and_grad(
         ks, ts_eval, N_init, dN_init, params_common, use_timescore, subkeys
     )
     Ns_avg_eval = jnp.mean(Nss_eval, axis=0)
+    Ns_avglo_eval = common.leave_out_mean(Nss_eval, Ns_avg_eval, axis=0)
     Ns_avg_eval = jnp.where(Ns_avg_eval == 0, 1e-25, Ns_avg_eval)
-    dNs_avg_eval = jnp.einsum('rsk,rsi->sik', scoress_eval, (Nss_eval - Ns_avg_eval))/N_runs
+    dNs_avg_eval = jnp.einsum('rsk,rsi->sik', scoress_eval, (Nss_eval - Ns_avglo_eval))/N_runs
     n_eval = len(ts_eval)
     n_species = len(N_init)
     mse = jnp.mean( (jnp.log(Ns_avg_eval) - jnp.log(Ns_eval_ref_avg))**2)

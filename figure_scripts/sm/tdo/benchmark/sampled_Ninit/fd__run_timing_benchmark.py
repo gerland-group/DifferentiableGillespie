@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+
+import json
+import os
+from pathlib import Path
+import threading
+import time
+import jax
+jax.config.update("jax_enable_x64", True)
+import jax.numpy as jnp
+import matplotlib.pyplot as plt
+plt.style.use("../../../../matplotlibrc")
+import numpy as np
+import tqdm
+
+from src import *
+
+import dgillespie.bima as dgllb
+
+############################## system parameters ###############################
+N_A_tot = 200
+N_B_tot = 200
+V = 20.0
+k_ref = N_A_tot / (2 * V)
+params_common = (N_A_tot, N_B_tot, V)
+ts_eval = jnp.array([0.10])
+
+############################ benchmark parameters ##############################
+mode = "timing"  # "timing" or "memory"
+N_runs_ins = [3_000, 10_000, 30_000, 100_000, 300_000, 1_000_000, 3_000_000]
+N_runs_out = 50
+N_warmups = 2
+output_dir = Path(f'./data_FD_t={ts_eval[-1]:1.2f}')
+
+################################ SF parameters #################################
+seed = 0
+dk = 1e-1
+
+############################### run the analysis ###############################
+if mode not in ("timing", "memory"):
+    raise ValueError("Set mode to 'timing' or 'memory'.")
+if not any(device.platform == "gpu" for device in jax.devices()):
+    raise RuntimeError("This script expects a GPU.")
+
+output_dir.mkdir(parents=True, exist_ok=True)
+print("Mode:", mode)
+print("Devices:", jax.devices())
+
+results = []
+key = jax.random.PRNGKey(seed)
+
+dNs_ana = evaluate_analytical_gradient(k_ref, params_common)
+print("analytical d E[N(t)] / dk:", dNs_ana)
+
+# loop through all the options under investigation
+for N_runs_in in tqdm.tqdm(N_runs_ins):
+    key, subkey = jax.random.split(key)
+    func_notyetcompiled = jax.jit(
+        lambda key: dgllb.fd.compute_Nfinal_and_dNfinal__times__sample_Ninit(
+            k_ref, dk, ts_eval, N_runs_in, params_common, key
+        )
+    )
+    record = perform_benchmark(
+        func_notyetcompiled, dNs_ana, mode, 
+        N_warmups, N_runs_out, subkey
+    )
+    record.update(
+        N_runs_in=N_runs_in
+    )
+    results.append(record)
+
+    # save data
+    np.savez_compressed(
+        output_dir / f"{mode}_n_{N_runs_in}.npz",
+        ts_eval=np.asarray(ts_eval), **record
+    )
+
+metadata = {
+    "mode": mode,
+    "jax_version": jax.__version__,
+    "devices": [str(device) for device in jax.devices()],
+    "N_A_tot": N_A_tot,
+    "N_B_tot": N_B_tot,
+    "V": V,
+    "k_ref": k_ref,
+    "ts_eval": np.asarray(ts_eval).tolist(),
+    "N_runs_ins": N_runs_ins,
+    "N_runs_out": N_runs_out,
+    "N_warmups": N_warmups,
+    "seed": seed,
+    "dk": dk,
+    "derivative": "d E[N(t)] / dk",
+    "memory_sample_interval": memory_sample_interval,
+    "allocator_environment": {
+        name: os.environ.get(name, "<unset>")
+        for name in [
+            "XLA_PYTHON_CLIENT_ALLOCATOR",
+            "XLA_PYTHON_CLIENT_PREALLOCATE",
+            "XLA_PYTHON_CLIENT_MEM_FRACTION",
+        ]
+    },
+}
+with (output_dir / f"{mode}_metadata.json").open("w") as handle:
+    json.dump(metadata, handle, indent=2)
+
+################################## plotting ####################################
+runtimes = jnp.array([result['runtime_median'] for result in results])
+plt.plot(N_runs_ins, runtimes, marker='x')
+plt.xscale("log")
+plt.yscale("log")
+plt.show()
