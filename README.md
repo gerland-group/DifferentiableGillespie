@@ -62,13 +62,13 @@ To reproduce the figures shown in the manuscript, first install the package as d
 
 The following paths are relative to `figure_scripts/main/`.
 
-* **Figure 1:** all scripts in
-  `bimolecular_association/steady_state_by_step/overview/`
+* **Figure 1:** illustration only, no scripts required
 
 * **Figure 2:** all scripts in
-  `bimolecular_association/steady_state_by_step/variance/`
+  `bimolecular_association/steady_state_by_step/overview/`
 
-* **Figure 3:** illustration only; no script required
+* **Figure 3:** all scripts in
+  `bimolecular_association/steady_state_by_step/variance/`
 
 * **Figure 4:** all scripts in
   `bimolecular_association/steady_state_by_time/overview/`
@@ -91,13 +91,13 @@ The following paths are relative to `figure_scripts/main/`.
 
 The following paths are relative to `figure_scripts/sm/`.
 
-* **Steady-state observables, SM Figures 1–7:**
+* **Steady-state observables, SM Figures 1-7:**
   `sso/`
 
-* **Time-dependent observables, SM Figures 8–12:**
+* **Time-dependent observables, SM Figures 9, 10, 12-16:**
   `tdo/`
 
-* **Repressilator, SM Figures 13 and 14:**
+* **Repressilator, SM Figures 8, 11, 17-20:**
   `repressilator/`
 
 ## Requirements
